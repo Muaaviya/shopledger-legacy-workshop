@@ -56,8 +56,6 @@ The Order Ledger figures are the subtotal, discount, tax, and total saved on the
 
 ## Known legacy behavior
 
-- Order date bounds normalize to `DD/MM/YYYY`, and filtering and sorting compare strings. Ordering and range checks can give incorrect results across months or years.
-- The browser sends the settlement amount as a string. The ledger adds it directly to `totalSettled`, so string concatenation can corrupt the running balance.
 - The JSON store rewrites one file per mutation, with no transaction or cross-process locking. The storefront routes have no authentication middleware. The admin export uses a configured query key.
 
 ## Tests and invoice characterization
@@ -73,3 +71,11 @@ Run with `node --test` from the repository root. The `npm test` script is still 
 Checkout accepts a quantity equal to sellable stock and checks the combined quantity across lines for the same SKU. Cancellation uses the saved item `id` to return quantities to physical stock. Wholesale holds stay in place, and an already-cancelled order cannot restore stock a second time.
 
 `test/inventory.test.js` covers the final sellable units of DRY-001 and SPC-001, overstock requests including repeated lines, and restocking on cancellation with an in-memory pending order using the line IDs and quantities from #1007. The checkout and cancellation cases reproduced both reported failures before the fix.
+
+## Order History and Khata fixes
+
+Order History uses sortable `YYYY-MM-DD` keys for both date bounds and sorting. Date bounds include both endpoints and accept stored `DD/MM/YYYY` dates or HTML date-input values. Orders placed on the same date appear in descending order ID. Stored dates and the April fiscal-year cutoff retain their existing behavior.
+
+The Khata ledger converts positive settlement amounts to numbers and rounds to two decimal places before writing the receipt and updating the customer balance. Invalid amounts are rejected before a receipt or customer update is recorded. For Meera Joshi, a ₹500 settlement against ₹1,232.01 due brings total settled to ₹1,700 and balance due to ₹732.01. Historical totals corrupted by earlier settlements require separate reconciliation.
+
+`test/orders.test.js` and `test/ledger.test.js` use in-memory fixtures for chronological sorting, inclusive bounds, fiscal-year compatibility, numeric settlement arithmetic, and rejection of invalid amounts.
